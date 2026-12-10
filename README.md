@@ -69,13 +69,13 @@ python3 build_examples.py
 # One drifting copy, six checks
 python3 drift-check.py --library ./examples/drifting-library/copy \
   --routing ./examples/drifting-library/copy/routing.md \
-  --log ./examples/drifting-library/copy/DECISIONS.md
+  --log ./examples/drifting-library/copy/log.md
 
 # The same copy, plus the seventh check against its source
 python3 drift-check.py --library ./examples/drifting-library/copy \
   --compare ./examples/drifting-library/source \
   --routing ./examples/drifting-library/copy/routing.md \
-  --log ./examples/drifting-library/copy/DECISIONS.md
+  --log ./examples/drifting-library/copy/log.md
 
 # Your own library, with a token that must live in exactly one place
 python3 drift-check.py --library ./skills \
@@ -83,7 +83,7 @@ python3 drift-check.py --library ./skills \
   --routing ./skills/routing.md \
   --log ./skills/DECISIONS.md \
   --stale-days 7 \
-  --duplicate "retention window"
+  --duplicate "Cap"
 ```
 
 ### Options
@@ -111,52 +111,52 @@ $ python3 build_examples.py
 wrote /path/to/skill-library-drift-check/examples
 $ python3 drift-check.py --library ./examples/drifting-library/copy \
     --routing ./examples/drifting-library/copy/routing.md \
-    --log ./examples/drifting-library/copy/DECISIONS.md \
-    --stale-days 7 --duplicate "Retention window"
+    --log ./examples/drifting-library/copy/log.md \
+    --stale-days 7 --duplicate "Cap"
 CHECK  1. every skill declares itself in frontmatter
-DRIFT  weekly-report/SKILL.md has no frontmatter description - nothing can route to it
+DRIFT  report/SKILL.md has no frontmatter description - nothing can route to it
 CHECK  2. the routing file names every skill
-DRIFT  not named in routing.md: meeting-notes, quarter-close, vendor-onboarding
+DRIFT  not named in routing.md: close, notes, vendors
 CHECK  3. every file a skill tells you to read exists
-DRIFT  meeting-notes/SKILL.md points at knowledge/style-guide.md, which does not exist
+DRIFT  notes/SKILL.md points at knowledge/style-guide.md, which does not exist
 CHECK  4. capture logs are current (limit 7 days)
-DRIFT  DECISIONS.md newest entry is 2020-01-08, 2528 days old - capture has stopped
+DRIFT  log.md newest entry is 2020-01-08, 2528 days old - capture has stopped
 CHECK  5. each rule lives in one place
-WARN   5. 'Retention window' appears in 2 skills (expense-audit, weekly-report) - confirm each one points at a single source
+WARN   5. 'Cap' appears in 2 skills (cost, report) - confirm each one points at a single source
 CHECK  6. a superseded rule names what it supersedes
-DRIFT  vendor-onboarding/SKILL.md:8 says superseded but does not name the target
+DRIFT  vendors/SKILL.md:8 says superseded but does not name the target
 
 5 drift item(s) across 5 skills. Fix or record each before trusting the library.
 ```
 
 ### The same copy, against its source
 
-`--compare` adds one line per file that drifted. The source still has an older
-`expense-audit`, holds a `handoff` skill the copy never received, and the copy carries
-a scratch note that never went back to the source.
+`--compare` adds one line per file that drifted. The source's log kept going after the
+copy's stopped, the source holds a `handoff` skill the copy never received, and the copy
+carries a scratch note that never went back to the source.
 
 ```bash
 $ python3 drift-check.py --library ./examples/drifting-library/copy \
     --compare ./examples/drifting-library/source \
     --routing ./examples/drifting-library/copy/routing.md \
-    --log ./examples/drifting-library/copy/DECISIONS.md \
-    --stale-days 7 --duplicate "Retention window"
+    --log ./examples/drifting-library/copy/log.md \
+    --stale-days 7 --duplicate "Cap"
 CHECK  1. every skill declares itself in frontmatter
-DRIFT  weekly-report/SKILL.md has no frontmatter description - nothing can route to it
+DRIFT  report/SKILL.md has no frontmatter description - nothing can route to it
 CHECK  2. the routing file names every skill
-DRIFT  not named in routing.md: meeting-notes, quarter-close, vendor-onboarding
+DRIFT  not named in routing.md: close, notes, vendors
 CHECK  3. every file a skill tells you to read exists
-DRIFT  meeting-notes/SKILL.md points at knowledge/style-guide.md, which does not exist
+DRIFT  notes/SKILL.md points at knowledge/style-guide.md, which does not exist
 CHECK  4. capture logs are current (limit 7 days)
-DRIFT  DECISIONS.md newest entry is 2020-01-08, 2528 days old - capture has stopped
+DRIFT  log.md newest entry is 2020-01-08, 2528 days old - capture has stopped
 CHECK  5. each rule lives in one place
-WARN   5. 'Retention window' appears in 2 skills (expense-audit, weekly-report) - confirm each one points at a single source
+WARN   5. 'Cap' appears in 2 skills (cost, report) - confirm each one points at a single source
 CHECK  6. a superseded rule names what it supersedes
-DRIFT  vendor-onboarding/SKILL.md:8 says superseded but does not name the target
+DRIFT  vendors/SKILL.md:8 says superseded but does not name the target
 CHECK  7. the copy matches its source (./examples/drifting-library/source)
-DRIFT  expense-audit/SKILL.md differs from the source (1 line(s) added, 1 removed, first difference at line 8)
 DRIFT  handoff/SKILL.md exists in the source but not in the copy
-DRIFT  quarter-close/notes.md exists in the copy but not in the source
+DRIFT  log.md differs from the source (0 line(s) added, 1 removed, first difference at line 3)
+DRIFT  close/notes.md exists in the copy but not in the source
 
 8 drift item(s) across 5 skills. Fix or record each before trusting the library.
 ```
@@ -169,8 +169,8 @@ Same shape, every check passing, nothing drifted between the pair.
 $ python3 drift-check.py --library ./examples/clean-library/copy \
     --compare ./examples/clean-library/source \
     --routing ./examples/clean-library/copy/routing.md \
-    --log ./examples/clean-library/copy/DECISIONS.md \
-    --stale-days 7 --duplicate "Retention window"
+    --log ./examples/clean-library/copy/log.md \
+    --stale-days 7 --duplicate "Cap"
 CHECK  1. every skill declares itself in frontmatter
 OK     1. all 4 skills have a description
 CHECK  2. the routing file names every skill
@@ -178,9 +178,9 @@ OK     2. routing names all 4 skills
 CHECK  3. every file a skill tells you to read exists
 OK     3. all 2 path references resolve
 CHECK  4. capture logs are current (limit 7 days)
-OK     4. DECISIONS.md newest entry 2026-12-10 (0 days)
+OK     4. log.md newest entry 2026-12-10 (0 days)
 CHECK  5. each rule lives in one place
-OK     5. 'Retention window' lives in 1 skill
+OK     5. 'Cap' lives in 1 skill
 CHECK  6. a superseded rule names what it supersedes
 OK     6. every supersession marker names its target
 CHECK  7. the copy matches its source (./examples/clean-library/source)
@@ -203,7 +203,7 @@ three ways `--compare` can find a file that drifted.
 ```bash
 $ python3 test_drift_check.py
 ...
-Ran 18 tests in 0.481s
+Ran 18 tests in 0.467s
 
 OK
 ```
@@ -219,7 +219,7 @@ The exit code is the whole interface:
       --compare ./skills-source \
       --routing ./skills/routing.md \
       --log ./skills/DECISIONS.md \
-      --duplicate "retention window"
+      --duplicate "Cap"
 ```
 
 ## License
