@@ -13,12 +13,16 @@ and each check below exists because one of them caused a real, repeated failure:
      have stopped landing where the work reads them.
   5. One rule repeated across many skills with no single source.
   6. A line that says something is superseded without naming what it supersedes.
+  7. With --compare, a copy that has fallen behind the source it came from: a file
+     the source has and the copy does not, a file that exists in both but differs,
+     a file only the copy has.
 
 Read-only: it never writes to the library. Exit 0 clean, 1 on drift.
 
     python3 drift-check.py --library ./skills
     python3 drift-check.py --library ./skills --routing ./skills/routing/SKILL.md \\
         --log ./skills/DECISIONS.md --stale-days 7 --duplicate "retention window"
+    python3 drift-check.py --library ./skills --compare ./skills-source
 
 Notes on check 3. Only tokens that name a file with a known extension count as
 path references; prose slashes such as "hold/close" do not. A reference resolves
@@ -33,6 +37,8 @@ wording to that line if the pointer is intentional.
 
 import argparse
 import datetime
+import difflib
+import hashlib
 import os
 import re
 import sys
@@ -68,9 +74,72 @@ def find_skills(lib):
     return sorted(found)
 
 
+def snapshot(lib):
+    """Relative path -> sha256 for every file under lib, hidden files excluded."""
+    snap = {}
+    for root, dirs, files in os.walk(lib):
+        dirs[:] = [d for d in dirs if not d.startswith(".")]
+        for name in files:
+            if name.startswith("."):
+                continue
+            path = os.path.join(root, name)
+            rel = os.path.relpath(path, lib).replace(os.sep, "/")
+            with open(path, "rb") as f:
+                snap[rel] = hashlib.sha256(f.read()).hexdigest()
+    return snap
+
+
+def diff_detail(copy_path, source_path):
+    """Per-file difference in words: lines added, removed, first line that differs."""
+    try:
+        copy_lines = read(copy_path).splitlines()
+        source_lines = read(source_path).splitlines()
+    except OSError:
+        return " (could not be read for a line diff)"
+    added = removed = 0
+    for line in difflib.unified_diff(source_lines, copy_lines, n=0, lineterm=""):
+        if line.startswith("+") and not line.startswith("+++"):
+            added += 1
+        elif line.startswith("-") and not line.startswith("---"):
+            removed += 1
+    first = min(len(copy_lines), len(source_lines)) + 1
+    for i, (a, b) in enumerate(zip(copy_lines, source_lines), 1):
+        if a != b:
+            first = i
+            break
+    return " (%d line(s) added, %d removed, first difference at line %d)" % (added, removed, first)
+
+
+def check_compare(out, bad, lib, source, label):
+    """7. the copy against the source it came from, one line per file."""
+    out("CHECK", "7. the copy matches its source (%s)" % label)
+    if not os.path.isdir(source):
+        bad("source directory %s does not exist" % source)
+        return 0
+    copy_snap, source_snap = snapshot(lib), snapshot(source)
+    findings = 0
+    for rel in sorted(source_snap):
+        if rel not in copy_snap:
+            bad("%s exists in the source but not in the copy" % rel)
+            findings += 1
+        elif source_snap[rel] != copy_snap[rel]:
+            bad("%s differs from the source%s"
+                % (rel, diff_detail(os.path.join(lib, rel), os.path.join(source, rel))))
+            findings += 1
+    for rel in sorted(copy_snap):
+        if rel not in source_snap:
+            bad("%s exists in the copy but not in the source" % rel)
+            findings += 1
+    if not findings:
+        out("OK", "7. all %d files match the source" % len(source_snap))
+    return findings
+
+
 def main():
     ap = argparse.ArgumentParser(description="Find drift in a skill library.")
     ap.add_argument("--library", required=True, help="root of the skill library")
+    ap.add_argument("--compare",
+                    help="source library this one was copied from; diffs the two file trees")
     ap.add_argument("--routing", help="routing file that names which skills a task loads")
     ap.add_argument("--log", action="append", default=[],
                     help="capture log with dated entries; repeatable")
@@ -213,6 +282,10 @@ def main():
                 bad("%s/SKILL.md:%d says superseded but does not name the target" % (name, i))
     if not any("does not name the target" in d for d in drift):
         out("OK", "6. every supersession marker names its target")
+
+    # 7. the copy against its source
+    if args.compare:
+        check_compare(out, bad, lib, os.path.abspath(args.compare), args.compare)
 
     print()
     if drift:

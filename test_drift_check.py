@@ -162,6 +162,65 @@ class DriftCheckTest(unittest.TestCase):
         self.assertIn("WARN", out)
         self.assertIn("appears in 2 skills", out)
 
+    def test_compare_reports_a_file_the_copy_never_received(self):
+        source = os.path.join(self.tmp.name, "source")
+        skill(self.lib, "alpha")
+        skill(source, "alpha")
+        skill(source, "handoff")
+        code, out = run("--library", self.lib, "--compare", source)
+        self.assertEqual(code, 1, out)
+        self.assertIn("CHECK  7. the copy matches its source", out)
+        self.assertIn("handoff/SKILL.md exists in the source but not in the copy", out)
+
+    def test_compare_reports_a_file_that_differs_with_the_line_detail(self):
+        source = os.path.join(self.tmp.name, "source")
+        skill(self.lib, "alpha", body="line one\nline two changed\n")
+        skill(source, "alpha", body="line one\nline two\n")
+        code, out = run("--library", self.lib, "--compare", source)
+        self.assertEqual(code, 1, out)
+        self.assertIn("alpha/SKILL.md differs from the source "
+                      "(1 line(s) added, 1 removed, first difference at line 9)", out)
+
+    def test_compare_reports_a_file_only_the_copy_has(self):
+        source = os.path.join(self.tmp.name, "source")
+        skill(self.lib, "alpha")
+        skill(source, "alpha")
+        write(os.path.join(self.lib, "alpha", "scratch.md"), "only here\n")
+        code, out = run("--library", self.lib, "--compare", source)
+        self.assertEqual(code, 1, out)
+        self.assertIn("alpha/scratch.md exists in the copy but not in the source", out)
+
+    def test_compare_passes_when_the_pair_matches(self):
+        source = os.path.join(self.tmp.name, "source")
+        skill(self.lib, "alpha")
+        skill(self.lib, "beta")
+        skill(source, "alpha")
+        skill(source, "beta")
+        code, out = run("--library", self.lib, "--compare", source)
+        self.assertEqual(code, 0, out)
+        self.assertIn("OK     7. all 2 files match the source", out)
+
+    def test_compare_against_a_missing_source_is_drift(self):
+        skill(self.lib, "alpha")
+        code, out = run("--library", self.lib, "--compare",
+                        os.path.join(self.tmp.name, "nope"))
+        self.assertEqual(code, 1, out)
+        self.assertIn("source directory", out)
+
+    def test_compare_is_silent_without_the_flag(self):
+        skill(self.lib, "alpha")
+        code, out = run("--library", self.lib)
+        self.assertEqual(code, 0, out)
+        self.assertNotIn("7.", out)
+
+    def test_compare_runs_after_check_six(self):
+        source = os.path.join(self.tmp.name, "source")
+        skill(self.lib, "alpha")
+        skill(source, "alpha")
+        skill(source, "handoff")
+        code, out = run("--library", self.lib, "--compare", source)
+        self.assertLess(out.index("6. a superseded rule"), out.index("7. the copy matches"))
+
     def test_missing_library_is_an_error(self):
         code, out = run("--library", os.path.join(self.tmp.name, "nope"))
         self.assertEqual(code, 1, out)
